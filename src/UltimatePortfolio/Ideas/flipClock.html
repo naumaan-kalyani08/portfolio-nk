@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flip Clock (12H AM/PM)</title>
+  <link rel="stylesheet" href="./flipClock.css" />
+</head>
+
+<body>
+  <div class="board"></div>
+
+  <script type="module">
+    const DEFAULT_CHARACTERS = '0123456789'
+
+    class FlipSlot {
+      constructor({ characters = DEFAULT_CHARACTERS } = {}) {
+        this.characters = characters.split('')
+        this.index = 0
+        this.currentValue = this.characters[0]
+        this.nextValue = this.characters[1]
+        this.element = this.create()
+      }
+
+      create() {
+        const el = document.createElement('div')
+        el.className = 'flip'
+        el.innerHTML = `
+          <div>${this.nextValue}</div>
+          <div>${this.nextValue}</div>
+          <div>${this.currentValue}</div>
+          <div>${this.currentValue}</div>
+        `
+        return el
+      }
+
+      setValue(val) {
+        this.index = this.characters.indexOf(val)
+        if (this.index < 0) this.index = 0
+        this.currentValue = this.characters[this.index]
+        this.nextValue = this.characters[(this.index + 1) % this.characters.length]
+
+        const [uT, uB, fT, fB] = this.element.children
+        uT.textContent = uB.textContent = this.nextValue
+        fT.textContent = fB.textContent = this.currentValue
+      }
+
+      async flip() {
+        const [uT, uB, fT, fB] = this.element.children
+
+        await Promise.all([
+          uB.animate({ rotate: ['x 180deg', 'x 0deg'] }, { duration: 300 }).finished,
+          fT.animate({ rotate: ['x 0deg', 'x -180deg'] }, { duration: 300 }).finished,
+        ])
+
+        this.index = (this.index + 1) % this.characters.length
+        this.currentValue = this.characters[this.index]
+        this.nextValue = this.characters[(this.index + 1) % this.characters.length]
+
+        uT.textContent = uB.textContent = this.nextValue
+        fT.textContent = fB.textContent = this.currentValue
+      }
+    }
+
+    const board = document.querySelector('.board')
+
+    const slots = {
+      tenHour: new FlipSlot({ characters: '01' }),
+      hour: new FlipSlot({ characters: '0123456789' }),
+      tenMinute: new FlipSlot({ characters: '012345' }),
+      minute: new FlipSlot({ characters: '0123456789' }),
+      tenSecond: new FlipSlot({ characters: '012345' }),
+      second: new FlipSlot({ characters: '0123456789' }),
+    }
+
+    for (const key of Object.keys(slots)) {
+      board.appendChild(slots[key].element)
+      if (key === 'hour' || key === 'minute') {
+        const sep = document.createElement('span')
+        sep.textContent = ':'
+        board.appendChild(sep)
+      }
+    }
+
+    const ampm = document.createElement('span')
+    ampm.className = 'ampm'
+    board.appendChild(ampm)
+
+    function getSystemTimeDigits() {
+      const now = new Date()
+      let hours = now.getHours()
+      const minutes = now.getMinutes()
+      const seconds = now.getSeconds()
+
+      const isPM = hours >= 12
+      hours = hours % 12 || 12
+
+      const h = String(hours).padStart(2, '0')
+      const m = String(minutes).padStart(2, '0')
+      const s = String(seconds).padStart(2, '0')
+
+      ampm.textContent = isPM ? 'PM' : 'AM'
+
+      return [...h, ...m, ...s]
+    }
+
+    function setDigits(digits) {
+      Object.keys(slots).forEach((key, i) => {
+        slots[key].setValue(digits[i])
+      })
+    }
+
+    let interval
+
+    function startClock() {
+      setDigits(getSystemTimeDigits())
+
+      if (interval) clearInterval(interval)
+
+      interval = setInterval(() => {
+        const digits = getSystemTimeDigits()
+
+        Object.keys(slots).forEach((key, i) => {
+          if (slots[key].currentValue !== digits[i]) {
+            slots[key].flip()
+          }
+        })
+      }, 1000)
+    }
+
+    startClock()
+  </script>
+</body>
+</html>
